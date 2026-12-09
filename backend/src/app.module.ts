@@ -7,9 +7,10 @@ import { AuthModule } from './auth/auth.module';
 import { CategoryModule } from './category/category.module';
 import { TransactionModule } from './transaction/transaction.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { AuditLogModule } from './audit-log/audit-log.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, CategoryModule, TransactionModule, DashboardModule],
+  imports: [PrismaModule, AuthModule, CategoryModule, TransactionModule, DashboardModule, AuditLogModule],
   controllers: [AppController],
   providers: [AppService],
 })

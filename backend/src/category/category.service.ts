@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   ConflictException,
@@ -8,13 +7,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { AuditLogService } from '../audit-log/audit-log.service';
 
 @Injectable()
 export class CategoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
 
   // Menambahkan kategori baru
-  async create(dto: CreateCategoryDto) {
+  async create(dto: CreateCategoryDto, userId: string) {
     const existingCategory = await this.prisma.category.findUnique({
       where: {
         name_type: {
@@ -28,13 +31,26 @@ export class CategoryService {
       throw new ConflictException('Kategori sudah tersedia');
     }
 
-    return this.prisma.category.create({
+    const category = await this.prisma.category.create({
       data: {
         name: dto.name,
         type: dto.type,
         description: dto.description,
       },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'CREATE',
+      entity: 'CATEGORY',
+      entityId: category.id,
+      details: {
+        name: category.name,
+        type: category.type,
+      },
+    });
+
+    return category;
   }
 
   // Menampilkan semua kategori
@@ -60,10 +76,10 @@ export class CategoryService {
   }
 
   // Memperbarui kategori
-  async update(id: string, dto: UpdateCategoryDto) {
+  async update(id: string, dto: UpdateCategoryDto, userId: string) {
     await this.findOne(id);
 
-    return this.prisma.category.update({
+    const updatedCategory = await this.prisma.category.update({
       where: { id },
       data: {
         name: dto.name,
@@ -71,14 +87,40 @@ export class CategoryService {
         description: dto.description,
       },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'UPDATE',
+      entity: 'CATEGORY',
+      entityId: updatedCategory.id,
+      details: {
+        name: updatedCategory.name,
+        type: updatedCategory.type,
+      },
+    });
+
+    return updatedCategory;
   }
 
   // Menghapus kategori
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, userId: string) {
+    const category = await this.findOne(id);
 
-    return this.prisma.category.delete({
+    const deletedCategory = await this.prisma.category.delete({
       where: { id },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'DELETE',
+      entity: 'CATEGORY',
+      entityId: deletedCategory.id,
+      details: {
+        name: category.name,
+        type: category.type,
+      },
+    });
+
+    return deletedCategory;
   }
 }

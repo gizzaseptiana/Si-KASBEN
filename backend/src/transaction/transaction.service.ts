@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   NotFoundException,
@@ -7,10 +6,14 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
+import { AuditLogService } from '../audit-log/audit-log.service';
 
 @Injectable()
 export class TransactionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
 
   // CREATE TRANSACTION
   async create(dto: CreateTransactionDto, userId: string) {
@@ -28,7 +31,7 @@ export class TransactionService {
       );
     }
 
-    return this.prisma.transaction.create({
+    const transaction = await this.prisma.transaction.create({
       data: {
         title: dto.title,
         description: dto.description,
@@ -53,6 +56,20 @@ export class TransactionService {
         },
       },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'CREATE',
+      entity: 'TRANSACTION',
+      entityId: transaction.id,
+      details: {
+        title: transaction.title,
+        amount: Number(transaction.amount),
+        type: transaction.type,
+      },
+    });
+
+    return transaction;
   }
 
   // READ ALL TRANSACTIONS
@@ -98,7 +115,11 @@ export class TransactionService {
   }
 
   // UPDATE TRANSACTION
-  async update(id: string, dto: UpdateTransactionDto) {
+  async update(
+    id: string,
+    dto: UpdateTransactionDto,
+    userId: string,
+  ) {
     const transaction = await this.findOne(id);
 
     if (dto.categoryId || dto.type) {
@@ -125,7 +146,7 @@ export class TransactionService {
       }
     }
 
-    return this.prisma.transaction.update({
+    const updatedTransaction = await this.prisma.transaction.update({
       where: { id },
       data: {
         title: dto.title,
@@ -150,14 +171,42 @@ export class TransactionService {
         },
       },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'UPDATE',
+      entity: 'TRANSACTION',
+      entityId: updatedTransaction.id,
+      details: {
+        title: updatedTransaction.title,
+        amount: Number(updatedTransaction.amount),
+        type: updatedTransaction.type,
+      },
+    });
+
+    return updatedTransaction;
   }
 
   // DELETE TRANSACTION
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, userId: string) {
+    const transaction = await this.findOne(id);
 
-    return this.prisma.transaction.delete({
+    const deletedTransaction = await this.prisma.transaction.delete({
       where: { id },
     });
+
+    await this.auditLogService.createLog({
+      userId,
+      action: 'DELETE',
+      entity: 'TRANSACTION',
+      entityId: deletedTransaction.id,
+      details: {
+        title: transaction.title,
+        amount: Number(transaction.amount),
+        type: transaction.type,
+      },
+    });
+
+    return deletedTransaction;
   }
 }

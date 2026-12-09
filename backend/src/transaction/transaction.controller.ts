@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -56,14 +55,18 @@ export class TransactionController {
   update(
     @Param('id') id: string,
     @Body() dto: UpdateTransactionDto,
+    @CurrentUser('userId') userId: string,
   ) {
-    return this.transactionService.update(id, dto);
+    return this.transactionService.update(id, dto, userId);
   }
 
   // DELETE TRANSACTION
   @Delete(':id')
   @Roles(UserRole.ADMIN, UserRole.BENDAHARA)
-  remove(@Param('id') id: string) {
-    return this.transactionService.remove(id);
+  remove(
+    @Param('id') id: string,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.transactionService.remove(id, userId);
   }
 }
