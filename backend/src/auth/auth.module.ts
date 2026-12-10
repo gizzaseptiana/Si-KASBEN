@@ -14,7 +14,7 @@ import { RolesGuard } from './roles.guard';
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET || 'sikasben-secret-key',
+      secret: process.env.JWT_SECRET,
       signOptions: {
         expiresIn: '1d',
       },
