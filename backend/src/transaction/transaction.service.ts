@@ -15,6 +15,30 @@ export class TransactionService {
     private readonly auditLogService: AuditLogService,
   ) {}
 
+  private toFrontend(transaction: any) {
+    return {
+      ...transaction,
+      jumlah: Number(transaction.amount),
+      jenis:
+        transaction.type === 'PEMASUKAN'
+          ? 'masuk'
+          : 'keluar',
+      tanggal: transaction.transactionDate,
+      kategoriId: transaction.categoryId,
+      keterangan: transaction.description ?? transaction.title,
+      kategori: transaction.category
+        ? {
+            ...transaction.category,
+            nama: transaction.category.name,
+            jenis:
+              transaction.category.type === 'PEMASUKAN'
+                ? 'masuk'
+                : 'keluar',
+          }
+        : undefined,
+    };
+  }
+
   // CREATE TRANSACTION
   async create(dto: CreateTransactionDto, userId: string) {
     const category = await this.prisma.category.findUnique({
@@ -33,11 +57,15 @@ export class TransactionService {
 
     const transaction = await this.prisma.transaction.create({
       data: {
-        title: dto.title,
+        title: dto.title ?? dto.description ?? 'Transaksi',
         description: dto.description,
         amount: dto.amount,
         type: dto.type,
-        transactionDate: new Date(dto.transactionDate),
+        transactionDate: new Date(
+          (dto as CreateTransactionDto & { date?: string }).transactionDate ??
+            (dto as CreateTransactionDto & { date?: string }).date ??
+            new Date().toISOString(),
+        ),
         category: {
           connect: { id: dto.categoryId },
         },
@@ -69,12 +97,12 @@ export class TransactionService {
       },
     });
 
-    return transaction;
+    return this.toFrontend(transaction);
   }
 
   // READ ALL TRANSACTIONS
   async findAll() {
-    return this.prisma.transaction.findMany({
+    const transactions = await this.prisma.transaction.findMany({
       orderBy: {
         transactionDate: 'desc',
       },
@@ -89,6 +117,10 @@ export class TransactionService {
         },
       },
     });
+
+    return transactions.map((transaction) =>
+      this.toFrontend(transaction),
+    );
   }
 
   // READ ONE TRANSACTION
@@ -111,7 +143,7 @@ export class TransactionService {
       throw new NotFoundException('Transaksi tidak ditemukan');
     }
 
-    return transaction;
+    return this.toFrontend(transaction);
   }
 
   // UPDATE TRANSACTION
@@ -155,7 +187,9 @@ export class TransactionService {
         type: dto.type,
         transactionDate: dto.transactionDate
           ? new Date(dto.transactionDate)
-          : undefined,
+          : (dto as UpdateTransactionDto & { date?: string }).date
+            ? new Date((dto as UpdateTransactionDto & { date?: string }).date!)
+            : undefined,
         category: dto.categoryId
           ? { connect: { id: dto.categoryId } }
           : undefined,
@@ -184,7 +218,7 @@ export class TransactionService {
       },
     });
 
-    return updatedTransaction;
+    return this.toFrontend(updatedTransaction);
   }
 
   // DELETE TRANSACTION
@@ -207,6 +241,6 @@ export class TransactionService {
       },
     });
 
-    return deletedTransaction;
+    return this.toFrontend(deletedTransaction);
   }
 }

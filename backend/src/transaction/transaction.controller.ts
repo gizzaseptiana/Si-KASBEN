@@ -28,7 +28,7 @@ import { UserRole } from '@prisma/client';
 
 @ApiTags('Transaction')
 @ApiBearerAuth()
-@Controller('transactions')
+@Controller(['transactions', 'transaksi'])
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class TransactionController {
   constructor(

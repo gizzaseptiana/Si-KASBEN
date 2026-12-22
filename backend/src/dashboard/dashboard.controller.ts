@@ -17,6 +17,13 @@ import { DateRangeDto } from './dto/date-range.dto';
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
+  @Get()
+  @ApiOperation({ summary: 'Menampilkan ringkasan dashboard' })
+  @ApiResponse({ status: 200, description: 'Ringkasan dashboard berhasil ditampilkan' })
+  getDashboard() {
+    return this.dashboardService.getSummary();
+  }
+
   @Get('summary')
   @ApiOperation({ summary: 'Menampilkan ringkasan kas keseluruhan' })
   @ApiResponse({ status: 200, description: 'Ringkasan kas berhasil ditampilkan' })
@@ -56,7 +63,14 @@ export class DashboardController {
   @ApiOperation({ summary: 'Menampilkan ringkasan transaksi berdasarkan periode tanggal' })
   @ApiResponse({ status: 200, description: 'Ringkasan periode berhasil ditampilkan' })
   @ApiResponse({ status: 400, description: 'Rentang tanggal tidak valid' })
-  getPeriodSummary(@Query() query: DateRangeDto) {
-    return this.dashboardService.getPeriodSummary(query);
+  getPeriodSummary(
+    @Query() query: DateRangeDto,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.dashboardService.getPeriodSummary({
+      startDate: query.startDate ?? from,
+      endDate: query.endDate ?? to,
+    });
   }
 }

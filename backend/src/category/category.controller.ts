@@ -27,7 +27,7 @@ import { UserRole } from '@prisma/client';
 
 @ApiTags('Category')
 @ApiBearerAuth()
-@Controller('categories')
+@Controller(['categories', 'kategori'])
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}

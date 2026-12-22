@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   ConflictException,
@@ -49,8 +48,13 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: dto.email },
+          { name: dto.email },
+        ],
+      },
     });
 
     if (!user || !user.isActive) {
@@ -77,10 +81,13 @@ export class AuthService {
     return {
       message: 'Login berhasil',
       access_token: accessToken,
+      token: accessToken,
       user: {
         id: user.id,
         name: user.name,
+        nama: user.name,
         email: user.email,
+        username: user.name,
         role: user.role,
       },
     };

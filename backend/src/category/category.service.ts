@@ -55,11 +55,20 @@ export class CategoryService {
 
   // Menampilkan semua kategori
   async findAll() {
-    return this.prisma.category.findMany({
+    const categories = await this.prisma.category.findMany({
       orderBy: {
         createdAt: 'desc',
       },
     });
+
+    return categories.map((category) => ({
+      ...category,
+      nama: category.name,
+      jenis:
+        category.type === 'PEMASUKAN'
+          ? 'masuk'
+          : 'keluar',
+    }));
   }
 
   // Menampilkan kategori berdasarkan ID
@@ -72,7 +81,14 @@ export class CategoryService {
       throw new NotFoundException('Kategori tidak ditemukan');
     }
 
-    return category;
+    return {
+      ...category,
+      nama: category.name,
+      jenis:
+        category.type === 'PEMASUKAN'
+          ? 'masuk'
+          : 'keluar',
+    };
   }
 
   // Memperbarui kategori
