@@ -1,12 +1,12 @@
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { transaksiApi } from '../services/kasbenService';
+import { transaksiApi, dashboardApi } from '../services/kasbenService';
 import StatusBlock from '../components/StatusBlock';
 import {
   rupiah,
   tanggalIndo,
   hitungRingkasan,
   hariIni,
+  isPemasukan,
 } from '../utils/format';
 import { exportCsv } from '../utils/exportCsv';
 
@@ -17,6 +17,7 @@ const awalBulan = () => {
 
 export default function Laporan() {
   const [data, setData] = useState([]);
+  const [dashSummary, setDashSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [dari, setDari] = useState(awalBulan());
@@ -27,13 +28,19 @@ export default function Laporan() {
     setError('');
 
     try {
-      setData(await transaksiApi.list());
+      const [rows, dash] = await Promise.all([
+        transaksiApi.list(),
+        dashboardApi.summary({ from: dari, to: sampai }).catch(() => null),
+      ]);
+
+      setData(rows);
+      setDashSummary(dash);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dari, sampai]);
 
   useEffect(() => {
     muat();
@@ -52,32 +59,61 @@ export default function Laporan() {
         .filter((t) => t.tanggal >= dari && t.tanggal <= sampai)
         .sort(
           (a, b) =>
-            a.tanggal.localeCompare(b.tanggal) || a.id - b.id
+            a.tanggal.localeCompare(b.tanggal) ||
+            String(a.id).localeCompare(String(b.id))
         ),
     [data, dari, sampai]
   );
 
-  const ringkas = useMemo(
-    () => hitungRingkasan(periode),
-    [periode]
-  );
+  const ringkas = useMemo(() => {
+    const lokal = hitungRingkasan(periode);
+    if (!dashSummary) return lokal;
 
-  const saldoAkhir = saldoAwal + ringkas.saldo;
+    const hasPeriodFields =
+      dashSummary.periodIncome !== undefined ||
+      dashSummary.periodExpense !== undefined ||
+      dashSummary.pemasukanPeriode !== undefined ||
+      dashSummary.pengeluaranPeriode !== undefined;
+
+    if (!hasPeriodFields) return lokal;
+
+    const masuk = Number(
+      dashSummary.periodIncome ?? dashSummary.pemasukanPeriode ?? lokal.masuk
+    ) || 0;
+    const keluar = Number(
+      dashSummary.periodExpense ?? dashSummary.pengeluaranPeriode ?? lokal.keluar
+    ) || 0;
+
+    return { masuk, keluar, saldo: masuk - keluar };
+  }, [periode, dashSummary]);
+
+  const saldoAkhir = useMemo(() => {
+    const lokalAkhir = saldoAwal + ringkas.saldo;
+    if (dashSummary && dari === awalBulan() && sampai === hariIni()) {
+      const dashBalance = dashSummary.balance ?? dashSummary.saldo;
+      if (dashBalance !== undefined && dashBalance !== null) {
+        return Number(dashBalance) || lokalAkhir;
+      }
+    }
+    return lokalAkhir;
+  }, [saldoAwal, ringkas.saldo, dashSummary, dari, sampai]);
 
   // Rekap transaksi berdasarkan kategori
   const rekap = useMemo(() => {
     const map = new Map();
 
     for (const t of periode) {
-      const key = `${t.jenis}|${t.kategori}`;
+      const masukFlag = isPemasukan(t);
+      const jenisKey = masukFlag ? 'masuk' : 'keluar';
+      const key = `${jenisKey}|${t.kategori}`;
       const cur = map.get(key) || {
-        jenis: t.jenis,
+        jenis: jenisKey,
         kategori: t.kategori,
         total: 0,
         jumlah: 0,
       };
 
-      cur.total += t.jumlah;
+      cur.total += Number(t.jumlah) || 0;
       cur.jumlah += 1;
       map.set(key, cur);
     }
@@ -90,8 +126,10 @@ export default function Laporan() {
     let saldo = saldoAwal;
 
     return periode.map((t) => {
-      saldo += t.jenis === 'masuk' ? t.jumlah : -t.jumlah;
-      return { ...t, saldo };
+      const masukFlag = isPemasukan(t);
+      const nominal = Number(t.jumlah) || 0;
+      saldo += masukFlag ? nominal : -nominal;
+      return { ...t, isMasuk: masukFlag, saldo };
     });
   }, [periode, saldoAwal]);
 
@@ -103,11 +141,11 @@ export default function Laporan() {
       { header: 'Keterangan', value: (t) => t.keterangan },
       {
         header: 'Pemasukan',
-        value: (t) => (t.jenis === 'masuk' ? t.jumlah : ''),
+        value: (t) => (t.isMasuk ? t.jumlah : ''),
       },
       {
         header: 'Pengeluaran',
-        value: (t) => (t.jenis === 'keluar' ? t.jumlah : ''),
+        value: (t) => (!t.isMasuk ? t.jumlah : ''),
       },
       { header: 'Saldo', value: (t) => t.saldo },
     ]);
@@ -139,6 +177,7 @@ export default function Laporan() {
             className="btn btn-outline"
             onClick={ekspor}
             disabled={bukuKas.length === 0}
+            type="button"
           >
             <span>↓</span> Ekspor CSV
           </button>
@@ -146,6 +185,7 @@ export default function Laporan() {
           <button
             className="btn btn-primary"
             onClick={() => window.print()}
+            type="button"
           >
             <span>▤</span> Cetak Laporan
           </button>
@@ -346,10 +386,10 @@ export default function Laporan() {
                   <td>{t.kategori}</td>
                   <td>{t.keterangan || '-'}</td>
                   <td className="num amt-in">
-                    {t.jenis === 'masuk' ? rupiah(t.jumlah) : ''}
+                    {t.isMasuk ? rupiah(t.jumlah) : ''}
                   </td>
                   <td className="num amt-out">
-                    {t.jenis === 'keluar' ? rupiah(t.jumlah) : ''}
+                    {!t.isMasuk ? rupiah(t.jumlah) : ''}
                   </td>
                   <td className="num">
                     <strong>{rupiah(t.saldo)}</strong>
