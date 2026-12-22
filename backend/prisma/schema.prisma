@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,17 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  ADMIN
-  BENDAHARA
-  MEMBER
-}
-
-enum TransactionType {
-  PEMASUKAN
-  PENGELUARAN
-}
-
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   name         String
@@ -26,20 +14,20 @@ model User {
   password     String
   role         UserRole      @default(MEMBER)
   isActive     Boolean       @default(true)
-  transactions Transaction[]
-  auditLogs    AuditLog[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+  auditLogs    AuditLog[]
+  transactions Transaction[]
 }
 
 model Category {
-  id           String        @id @default(uuid()) @db.Uuid
+  id           String          @id @default(uuid()) @db.Uuid
   name         String
   type         TransactionType
   description  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   transactions Transaction[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
 
   @@unique([name, type])
 }
@@ -53,10 +41,10 @@ model Transaction {
   transactionDate DateTime
   categoryId      String          @db.Uuid
   userId          String          @db.Uuid
-  category        Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
+  category        Category        @relation(fields: [categoryId], references: [id])
+  user            User            @relation(fields: [userId], references: [id])
 
   @@index([categoryId])
   @@index([userId])
@@ -70,8 +58,8 @@ model AuditLog {
   entity    String
   entityId  String?
   details   Json?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@index([createdAt])
@@ -85,3 +73,13 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
+enum UserRole {
+  ADMIN
+  BENDAHARA
+  MEMBER
+}
+
+enum TransactionType {
+  PEMASUKAN
+  PENGELUARAN
+}
