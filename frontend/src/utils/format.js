@@ -40,13 +40,20 @@ export const bulanTerakhir = (n = 6) => {
   return out;
 };
 
+// Cek apakah jenis transaksi termasuk pemasukan (mendukung 'PEMASUKAN' & 'masuk')
+export const isPemasukan = (t) => {
+  const raw = String(t?.type ?? t?.jenis ?? '').toUpperCase();
+  return raw === 'PEMASUKAN' || raw === 'MASUK' || raw === 'INCOME';
+};
+
 // Hitung total pemasukan, pengeluaran, dan saldo dari daftar transaksi
 export const hitungRingkasan = (list) => {
   let masuk = 0;
   let keluar = 0;
-  for (const t of list) {
-    if (t.jenis === 'masuk') masuk += Number(t.jumlah) || 0;
-    else keluar += Number(t.jumlah) || 0;
+  for (const t of list || []) {
+    const nominal = Number(t?.amount ?? t?.jumlah) || 0;
+    if (isPemasukan(t)) masuk += nominal;
+    else keluar += nominal;
   }
   return { masuk, keluar, saldo: masuk - keluar };
 };
